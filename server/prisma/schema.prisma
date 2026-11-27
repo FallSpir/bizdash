@@ -1,0 +1,114 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  admin
+  analyst
+  viewer
+}
+
+enum AlertOperator {
+  gt
+  lt
+  eq
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      Role     @default(viewer)
+  createdAt DateTime @default(now())
+
+  sales           Sale[]
+  reports         Report[]
+  alerts          Alert[]
+  dashboardLayout DashboardLayout?
+
+  @@map("users")
+}
+
+model Product {
+  id        String   @id @default(uuid())
+  name      String
+  category  String
+  price     Decimal  @db.Decimal(10, 2)
+  createdAt DateTime @default(now())
+
+  sales Sale[]
+
+  @@map("products")
+}
+
+model Sale {
+  id        String   @id @default(uuid())
+  productId String
+  userId    String
+  amount    Decimal  @db.Decimal(10, 2)
+  quantity  Int
+  region    String
+  saleDate  DateTime
+  createdAt DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id])
+  user    User    @relation(fields: [userId], references: [id])
+
+  @@map("sales")
+}
+
+model Report {
+  id        String   @id @default(uuid())
+  userId    String
+  name      String
+  filters   Json
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("reports")
+}
+
+model Alert {
+  id        String        @id @default(uuid())
+  userId    String
+  name      String
+  metric    String
+  operator  AlertOperator
+  threshold Decimal       @db.Decimal(10, 2)
+  active    Boolean       @default(true)
+  createdAt DateTime      @default(now())
+
+  user   User         @relation(fields: [userId], references: [id])
+  events AlertEvent[]
+
+  @@map("alerts")
+}
+
+model AlertEvent {
+  id          String   @id @default(uuid())
+  alertId     String
+  value       Decimal  @db.Decimal(10, 2)
+  triggeredAt DateTime @default(now())
+
+  alert Alert @relation(fields: [alertId], references: [id], onDelete: Cascade)
+
+  @@map("alert_events")
+}
+
+model DashboardLayout {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  layout    Json
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("dashboard_layouts")
+}
